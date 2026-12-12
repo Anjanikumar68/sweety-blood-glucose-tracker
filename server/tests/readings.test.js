@@ -156,4 +156,116 @@ describe('Readings API & Validation', () => {
       .set('Authorization', `Bearer ${tokenA}`);
     expect(deleteByA.status).toBe(200);
   });
+
+  test('paginates GET /api/readings with default and custom page/limit parameters', async () => {
+    const token = await registerAndGetToken('Paged User', 'paged@example.com');
+    const slots = [
+      'Morning (fasting)',
+      'After breakfast',
+      'After lunch',
+      'After dinner',
+    ];
+
+    // Insert 25 readings across 7 past days (user_id = 1 after TRUNCATE RESTART IDENTITY)
+    for (let i = 0; i < 25; i++) {
+      const dayOffset = Math.floor(i / 4) + 1;
+      const d = new Date();
+      d.setDate(d.getDate() - dayOffset);
+      const dateStr = formatLocalDate(d);
+      const slot = slots[i % 4];
+
+      await query(
+        `INSERT INTO readings (user_id, reading_date, slot, value)
+         VALUES ($1, $2, $3, $4)`,
+        [1, dateStr, slot, 90 + i]
+      );
+    }
+
+    const page1 = await request(app)
+      .get('/api/readings')
+      .set('Authorization', `Bearer ${token}`);
+    expect(page1.status).toBe(200);
+    expect(page1.body.readings).toHaveLength(20);
+    expect(page1.body.pagination).toEqual({
+      page: 1,
+      limit: 20,
+      total: 25,
+      totalPages: 2,
+      hasNextPage: true,
+      hasPrevPage: false,
+    });
+
+    const page2 = await request(app)
+      .get('/api/readings?page=2&limit=20')
+      .set('Authorization', `Bearer ${token}`);
+    expect(page2.status).toBe(200);
+    expect(page2.body.readings).toHaveLength(5);
+    expect(page2.body.pagination).toEqual({
+      page: 2,
+      limit: 20,
+      total: 25,
+      totalPages: 2,
+      hasNextPage: false,
+      hasPrevPage: true,
+    });
+
+    const page1Ids = new Set(page1.body.readings.map((r) => r.id));
+    for (const entry of page2.body.readings) {
+      expect(page1Ids.has(entry.id)).toBe(false);
+    }
+
+    const customPage = await request(app)
+      .get('/api/readings?page=2&limit=10')
+      .set('Authorization', `Bearer ${token}`);
+    expect(customPage.status).toBe(200);
+    expect(customPage.body.readings).toHaveLength(10);
+    expect(customPage.body.pagination).toEqual({
+      page: 2,
+      limit: 10,
+      total: 25,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPrevPage: true,
+    });
+
+    const dateFiltered = await request(app)
+      .get(`/api/readings?date=${yesterday}&page=1&limit=2`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(dateFiltered.status).toBe(200);
+    expect(dateFiltered.body.readings).toHaveLength(2);
+    expect(dateFiltered.body.pagination).toEqual({
+      page: 1,
+      limit: 2,
+      total: 4,
+      totalPages: 2,
+      hasNextPage: true,
+      hasPrevPage: false,
+    });
+  });
+
+  test('rejects invalid page and limit query parameters with 400', async () => {
+    const token = await registerAndGetToken('Param User', 'param@example.com');
+
+    for (const queryStr of ['page=0', 'page=-2', 'page=abc']) {
+      const res = await request(app)
+        .get(`/api/readings?${queryStr}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe('Page must be a positive integer.');
+    }
+
+    for (const queryStr of ['limit=0', 'limit=-1', 'limit=xyz']) {
+      const res = await request(app)
+        .get(`/api/readings?${queryStr}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe('Limit must be a positive integer.');
+    }
+
+    const tooLarge = await request(app)
+      .get('/api/readings?limit=101')
+      .set('Authorization', `Bearer ${token}`);
+    expect(tooLarge.status).toBe(400);
+    expect(tooLarge.body.message).toBe('Limit cannot exceed 100.');
+  });
 });
