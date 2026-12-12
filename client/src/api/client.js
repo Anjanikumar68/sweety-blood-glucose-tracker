@@ -1,0 +1,58 @@
+const API_BASE_URL =
+  (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+
+export const TOKEN_STORAGE_KEY = 'sweety_token';
+
+/**
+ * Executes an HTTP request against the Sweety API with automatic JSON and Bearer token handling.
+ */
+export async function apiRequest(path, { method = 'GET', body, token } = {}) {
+  const authToken = token ?? localStorage.getItem(TOKEN_STORAGE_KEY);
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    data = await response.json();
+  }
+
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Something went wrong. Please try again.');
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+}
+
+export const authApi = {
+  register: (payload) => apiRequest('/auth/register', { method: 'POST', body: payload }),
+  login: (payload) => apiRequest('/auth/login', { method: 'POST', body: payload }),
+  me: (token) => apiRequest('/auth/me', { token }),
+};
+
+export const readingsApi = {
+  list: (date) =>
+    apiRequest(date ? `/readings?date=${encodeURIComponent(date)}` : '/readings'),
+  create: (payload) => apiRequest('/readings', { method: 'POST', body: payload }),
+  update: (id, payload) =>
+    apiRequest(`/readings/${id}`, { method: 'PUT', body: payload }),
+  remove: (id) => apiRequest(`/readings/${id}`, { method: 'DELETE' }),
+};
+
+export const reportsApi = {
+  get: (date) =>
+    apiRequest(date ? `/reports?date=${encodeURIComponent(date)}` : '/reports'),
+};
