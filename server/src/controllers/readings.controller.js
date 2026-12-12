@@ -7,12 +7,36 @@ import {
   validateReadingInput,
 } from '../utils/validation.js';
 
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
 function parsePositiveId(rawId) {
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) {
     throw new AppError(400, 'Invalid reading ID.');
   }
   return id;
+}
+
+function parsePaginationParam(rawValue, fallback, name, max = Number.MAX_SAFE_INTEGER) {
+  if (rawValue === undefined || rawValue === '') {
+    return fallback;
+  }
+
+  if (typeof rawValue !== 'string' || !/^\d+$/.test(rawValue.trim())) {
+    throw new AppError(400, `${name} must be a positive integer.`);
+  }
+
+  const parsed = Number(rawValue.trim());
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new AppError(400, `${name} must be a positive integer.`);
+  }
+  if (parsed > max) {
+    throw new AppError(400, `${name} cannot exceed ${max}.`);
+  }
+
+  return parsed;
 }
 
 function serializeReading(row) {
@@ -51,36 +75,55 @@ async function assertDailyConstraints({ userId, date, slot, excludeId = null }) 
 }
 
 /**
- * Lists readings owned by the authenticated user (optionally filtered by ?date=YYYY-MM-DD).
+ * Lists paginated readings owned by the authenticated user (optionally filtered by ?date=YYYY-MM-DD).
  */
 export async function listReadings(req, res) {
-  const { date } = req.query;
+  const { date, page: rawPage, limit: rawLimit } = req.query;
 
-  if (date !== undefined) {
+  const page = parsePaginationParam(rawPage, DEFAULT_PAGE, 'Page');
+  const limit = parsePaginationParam(rawLimit, DEFAULT_LIMIT, 'Limit', MAX_LIMIT);
+  const offset = (page - 1) * limit;
+
+  const filterParams = [req.user.id];
+  let whereClause = 'WHERE user_id = $1';
+
+  if (date !== undefined && date !== '') {
     if (!isValidDateString(date)) {
       throw new AppError(400, 'Please provide a valid date in YYYY-MM-DD format.');
     }
-
-    const { rows } = await query(
-      `SELECT id, user_id, reading_date, slot, value, created_at, updated_at
-       FROM readings
-       WHERE user_id = $1 AND reading_date = $2
-       ORDER BY ${SLOT_ORDER_SQL}`,
-      [req.user.id, date]
-    );
-
-    return res.json({ readings: rows.map(serializeReading) });
+    filterParams.push(date);
+    whereClause += ` AND reading_date = $${filterParams.length}`;
   }
 
-  const { rows } = await query(
-    `SELECT id, user_id, reading_date, slot, value, created_at, updated_at
-     FROM readings
-     WHERE user_id = $1
-     ORDER BY reading_date DESC, ${SLOT_ORDER_SQL}`,
-    [req.user.id]
-  );
+  const limitParamIdx = filterParams.length + 1;
+  const offsetParamIdx = filterParams.length + 2;
 
-  return res.json({ readings: rows.map(serializeReading) });
+  const [countResult, dataResult] = await Promise.all([
+    query(`SELECT COUNT(*)::int AS total FROM readings ${whereClause}`, filterParams),
+    query(
+      `SELECT id, user_id, reading_date, slot, value, created_at, updated_at
+       FROM readings
+       ${whereClause}
+       ORDER BY reading_date DESC, ${SLOT_ORDER_SQL}
+       LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}`,
+      [...filterParams, limit, offset]
+    ),
+  ]);
+
+  const total = countResult.rows[0]?.total || 0;
+  const totalPages = Math.ceil(total / limit);
+
+  return res.json({
+    readings: dataResult.rows.map(serializeReading),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
+  });
 }
 
 /**
