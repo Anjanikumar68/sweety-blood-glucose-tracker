@@ -1,11 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { useAuth } from './context/useAuth.js';
 import DashboardPage from './pages/DashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import ReportsPage from './pages/ReportsPage.jsx';
 
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
@@ -13,22 +13,6 @@ function PublicOnlyRoute({ children }) {
     return null;
   }
   return user ? <Navigate to="/" replace /> : children;
-}
-
-function ReportsPlaceholder() {
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="text-xl font-bold text-slate-900">Reports</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Daily, month-to-date, and monthly reports will be added in Task 8.
-          </p>
-        </div>
-      </main>
-    </div>
-  );
 }
 
 export default function App() {
@@ -64,7 +48,7 @@ export default function App() {
             path="/reports"
             element={
               <ProtectedRoute>
-                <ReportsPlaceholder />
+                <ReportsPage />
               </ProtectedRoute>
             }
           />
