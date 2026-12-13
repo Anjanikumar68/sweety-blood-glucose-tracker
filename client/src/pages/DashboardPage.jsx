@@ -5,7 +5,7 @@ import Navbar from '../components/Navbar.jsx';
 import ReadingForm from '../components/ReadingForm.jsx';
 import { formatDisplayDate, getGlucoseTone } from '../utils/readings.js';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const EMPTY_PAGINATION = {
   page: 1,

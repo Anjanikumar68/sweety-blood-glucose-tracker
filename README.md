@@ -11,7 +11,7 @@ Sweety is a full-stack web application where a diabetes patient can sign up, rec
   - `After lunch`
   - `After dinner`
   - Enforces required value, integer range `40–600 mg/dl`, one reading per slot per day, maximum 4 readings per day, and no future dates — with clear inline error messages in both the UI and API.
-  - Supports server-side pagination (`?page=1&limit=20`) and date filtering in both the API and dashboard UI.
+  - Supports server-side pagination (`?page=1&limit=20` on the API; `10` readings per page in the dashboard UI) and date filtering.
 - **Reports:** Given any selected date (e.g. `15 Oct 2026`), displays **highest**, **lowest**, **average (rounded to 1 decimal)**, and **reading count** (with friendly empty states) for:
   - **Daily** (`15 Oct 2026`, including the full list of readings by slot)
   - **Month-to-date** (`1 Oct – 15 Oct 2026`)

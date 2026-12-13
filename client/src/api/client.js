@@ -44,7 +44,7 @@ export const authApi = {
 };
 
 export const readingsApi = {
-  list: ({ date, page = 1, limit = 20 } = {}) => {
+  list: ({ date, page = 1, limit = 10 } = {}) => {
     const params = new URLSearchParams();
     params.set('page', String(page));
     params.set('limit', String(limit));
