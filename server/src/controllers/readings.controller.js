@@ -1,5 +1,6 @@
 import { query } from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { invalidateUserReportCache } from '../utils/reportCache.js';
 import {
   getDuplicateSlotMessage,
   isValidDateString,
@@ -148,6 +149,8 @@ export async function createReading(req, res) {
     [req.user.id, data.date, data.slot, data.value]
   );
 
+  await invalidateUserReportCache(req.user.id);
+
   res.status(201).json({ reading: serializeReading(rows[0]) });
 }
 
@@ -191,6 +194,8 @@ export async function updateReading(req, res) {
     [data.date, data.slot, data.value, readingId, req.user.id]
   );
 
+  await invalidateUserReportCache(req.user.id);
+
   res.json({ reading: serializeReading(rows[0]) });
 }
 
@@ -208,6 +213,8 @@ export async function deleteReading(req, res) {
   if (rowCount === 0) {
     throw new AppError(404, 'Reading not found.');
   }
+
+  await invalidateUserReportCache(req.user.id);
 
   res.json({ message: 'Reading deleted successfully.' });
 }

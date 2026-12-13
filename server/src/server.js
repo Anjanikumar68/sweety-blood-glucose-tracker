@@ -1,6 +1,7 @@
 import app from './app.js';
 import { closePool, query } from './config/db.js';
 import { env, validateEnv } from './config/env.js';
+import { closeRedis } from './config/redis.js';
 
 async function startServer() {
   validateEnv();
@@ -12,6 +13,7 @@ async function startServer() {
 
   const shutdown = async () => {
     server.close(async () => {
+      await closeRedis();
       await closePool();
       process.exit(0);
     });
@@ -23,6 +25,7 @@ async function startServer() {
 
 startServer().catch(async (err) => {
   console.error('Failed to start server:', err.message);
+  await closeRedis();
   await closePool();
   process.exit(1);
 });

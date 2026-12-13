@@ -1,5 +1,6 @@
 import { query } from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { getCachedReport, setCachedReport } from '../utils/reportCache.js';
 import {
   formatLocalDate,
   isValidDateString,
@@ -154,6 +155,20 @@ export async function buildUserReports(userId, selectedDate) {
 }
 
 /**
+ * Returns report data from Redis cache when available, otherwise computes from PostgreSQL and caches it.
+ */
+export async function getReportsWithCache(userId, selectedDate) {
+  const cached = await getCachedReport(userId, selectedDate);
+  if (cached) {
+    return { report: cached, cacheStatus: 'HIT' };
+  }
+
+  const report = await buildUserReports(userId, selectedDate);
+  await setCachedReport(userId, selectedDate, report);
+  return { report, cacheStatus: 'MISS' };
+}
+
+/**
  * Returns Daily (with slot list), Month-to-date, Previous Monthly reports, and chart trend series.
  */
 export async function getReports(req, res) {
@@ -166,6 +181,7 @@ export async function getReports(req, res) {
     throw new AppError(400, 'Please provide a valid date in YYYY-MM-DD format.');
   }
 
-  const reportData = await buildUserReports(req.user.id, selectedDate);
-  res.json(reportData);
+  const { report, cacheStatus } = await getReportsWithCache(req.user.id, selectedDate);
+  res.set('X-Cache', cacheStatus);
+  res.json(report);
 }

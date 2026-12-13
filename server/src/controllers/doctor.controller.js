@@ -1,7 +1,7 @@
 import { query } from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { formatLocalDate, isValidDateString } from '../utils/validation.js';
-import { buildUserReports } from './reports.controller.js';
+import { getReportsWithCache } from './reports.controller.js';
 
 function parsePatientId(rawId) {
   const id = Number(rawId);
@@ -124,9 +124,13 @@ export async function getAssignedPatientReports(req, res) {
     throw new AppError(403, 'This patient is not assigned to you.');
   }
 
-  const reportData = await buildUserReports(patientId, selectedDate);
+  const { report: reportData, cacheStatus } = await getReportsWithCache(
+    patientId,
+    selectedDate
+  );
   const patient = patientRes.rows[0];
 
+  res.set('X-Cache', cacheStatus);
   res.json({
     patient: {
       id: patient.id,

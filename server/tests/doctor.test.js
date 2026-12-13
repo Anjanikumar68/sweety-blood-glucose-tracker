@@ -1,7 +1,9 @@
 import request from 'supertest';
 import app from '../src/app.js';
 import { closePool, query } from '../src/config/db.js';
+import { closeRedis } from '../src/config/redis.js';
 import { initSchema } from '../src/db/init.js';
+import { clearTestReportCaches } from '../src/utils/reportCache.js';
 
 async function registerUser({ name, email, role = 'patient' }) {
   const res = await request(app).post('/api/auth/register').send({
@@ -19,10 +21,12 @@ describe('Doctor Role API', () => {
   });
 
   beforeEach(async () => {
+    await clearTestReportCaches();
     await query('TRUNCATE users RESTART IDENTITY CASCADE');
   });
 
   afterAll(async () => {
+    await closeRedis();
     await closePool();
   });
 

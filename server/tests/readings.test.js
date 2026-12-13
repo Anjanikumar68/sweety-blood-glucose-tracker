@@ -1,6 +1,7 @@
 import request from 'supertest';
 import app from '../src/app.js';
 import { closePool, query } from '../src/config/db.js';
+import { closeRedis } from '../src/config/redis.js';
 import { initSchema } from '../src/db/init.js';
 import { formatLocalDate } from '../src/utils/validation.js';
 
@@ -32,6 +33,7 @@ describe('Readings API & Validation', () => {
   });
 
   afterAll(async () => {
+    await closeRedis();
     await closePool();
   });
 

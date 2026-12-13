@@ -18,6 +18,8 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || (nodeEnv === 'test' ? 'sweety_test_secret_key' : ''),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  redisUrl: process.env.REDIS_URL || '',
+  reportCacheTtlSeconds: Number(process.env.REPORT_CACHE_TTL_SECONDS) || 300,
 };
 
 /**
