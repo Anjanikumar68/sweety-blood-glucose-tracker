@@ -11,6 +11,7 @@ Sweety is a full-stack web application where a diabetes patient can sign up, rec
   - `After lunch`
   - `After dinner`
   - Enforces required value, integer range `40–600 mg/dl`, one reading per slot per day, maximum 4 readings per day, and no future dates — with clear inline error messages in both the UI and API.
+  - Supports server-side pagination (`?page=1&limit=20`) and date filtering in both the API and dashboard UI.
 - **Reports:** Given any selected date (e.g. `15 Oct 2026`), displays **highest**, **lowest**, **average (rounded to 1 decimal)**, and **reading count** (with friendly empty states) for:
   - **Daily** (`15 Oct 2026`, including the full list of readings by slot)
   - **Month-to-date** (`1 Oct – 15 Oct 2026`)
@@ -160,7 +161,7 @@ Open `http://localhost:5173` in your browser. You can register a new account or 
 - `POST /api/auth/register` – Register with `name`, `email`, `password`
 - `POST /api/auth/login` – Log in and receive JWT
 - `GET /api/auth/me` – Current authenticated user (Bearer token)
-- `GET /api/readings` – List user's readings (supports `?date=YYYY-MM-DD`)
+- `GET /api/readings` – List user's readings with pagination (`?page=1&limit=20`, max `limit=100`) and optional `?date=YYYY-MM-DD` filter; returns `readings` and `pagination` metadata
 - `POST /api/readings` – Create a reading (`date`, `slot`, `value`)
 - `PUT /api/readings/:id` – Update an owned reading
 - `DELETE /api/readings/:id` – Delete an owned reading
@@ -175,7 +176,6 @@ Open `http://localhost:5173` in your browser. You can register a new account or 
 - **Database Integrity:** PostgreSQL `CHECK` constraints (`value BETWEEN 40 AND 600`, allowed 4 slots) and `UNIQUE (user_id, reading_date, slot)` act as a database-level safety net alongside API validation.
 
 ### What I Would Improve With More Time
-- Add pagination on `GET /api/readings?page=1&limit=20` for patients with months of historical data.
 - Add an interactive monthly trend chart (e.g., Recharts) on the Reports page alongside summary cards.
 - Add React Testing Library unit/integration tests for `ReadingForm` and `ReportsPage`.
 - Add a `docker-compose.yml` to spin up PostgreSQL, the API server, and the React frontend with one command.
