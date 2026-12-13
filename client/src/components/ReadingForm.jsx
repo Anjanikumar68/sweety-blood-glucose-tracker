@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { readingsApi } from '../api/client.js';
 import {
   formatDisplayDate,
   getTodayLocalDate,
@@ -7,8 +8,8 @@ import {
 } from '../utils/readings.js';
 
 export default function ReadingForm({
-  readings,
   editingReading,
+  refreshToken,
   onSave,
   onCancelEdit,
 }) {
@@ -21,10 +22,35 @@ export default function ReadingForm({
   const [value, setValue] = useState(() =>
     editingReading ? String(editingReading.value) : ''
   );
+  const [dateReadings, setDateReadings] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const countForSelectedDate = readings.filter((r) => r.date === date).length;
+  useEffect(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function loadDateReadings() {
+      try {
+        const data = await readingsApi.list({ date, page: 1, limit: 4 });
+        if (!cancelled) {
+          setDateReadings(data.readings);
+        }
+      } catch {
+        // Backend validation remains authoritative if pre-check fetch fails
+      }
+    }
+
+    loadDateReadings();
+    return () => {
+      cancelled = true;
+    };
+  }, [date, refreshToken]);
+
+  const countForSelectedDate = dateReadings.length;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -32,7 +58,7 @@ export default function ReadingForm({
 
     const validationError = validateReadingForm(
       { date, slot, value },
-      readings,
+      dateReadings,
       editingReading ? editingReading.id : null
     );
     if (validationError) {

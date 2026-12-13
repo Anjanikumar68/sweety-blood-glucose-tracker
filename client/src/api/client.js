@@ -44,8 +44,15 @@ export const authApi = {
 };
 
 export const readingsApi = {
-  list: (date) =>
-    apiRequest(date ? `/readings?date=${encodeURIComponent(date)}` : '/readings'),
+  list: ({ date, page = 1, limit = 20 } = {}) => {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('limit', String(limit));
+    if (date) {
+      params.set('date', date);
+    }
+    return apiRequest(`/readings?${params.toString()}`);
+  },
   create: (payload) => apiRequest('/readings', { method: 'POST', body: payload }),
   update: (id, payload) =>
     apiRequest(`/readings/${id}`, { method: 'PUT', body: payload }),
