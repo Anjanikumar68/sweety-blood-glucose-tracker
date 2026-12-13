@@ -4,7 +4,7 @@ Sweety is a full-stack web application where a diabetes patient can sign up, rec
 
 ## Demo Video
 
-- [Watch Screen Recording Demo (Google Drive)](https://drive.google.com/file/d/1MTUmhJYeVfh1aVSpuzv1Vw1966UY3Mup/view?usp=sharing)
+- [Watch Screen Recording Demo (Google Drive)](https://drive.google.com/file/d/1LeU726sGRiP1FirxnpQ0Zg1JzCDzkdLF/view?usp=sharing)
 
 ## Features
 
