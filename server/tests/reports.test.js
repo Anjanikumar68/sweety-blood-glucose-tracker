@@ -135,5 +135,15 @@ describe('Reports API', () => {
       average: 120.5,
       count: 2,
     });
+
+    expect(res.body.chart.monthToDate).toEqual([
+      { date: '2026-10-03', highest: 100, lowest: 100, average: 100, count: 1 },
+      { date: '2026-10-15', highest: 141, lowest: 95, average: 117.7, count: 3 },
+    ]);
+
+    expect(res.body.chart.monthly).toEqual([
+      { date: '2026-09-10', highest: 90, lowest: 90, average: 90, count: 1 },
+      { date: '2026-09-20', highest: 151, lowest: 151, average: 151, count: 1 },
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { reportsApi } from '../api/client.js';
+import MonthlyTrendChart from '../components/MonthlyTrendChart.jsx';
 import Navbar from '../components/Navbar.jsx';
 import ReportCard from '../components/ReportCard.jsx';
 import {
@@ -129,6 +130,8 @@ export default function ReportsPage() {
                 emptyMessage="No readings logged in the previous month."
               />
             </div>
+
+            <MonthlyTrendChart report={report} />
 
             <section
               aria-labelledby="daily-breakdown-heading"

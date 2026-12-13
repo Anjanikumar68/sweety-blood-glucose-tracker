@@ -66,8 +66,32 @@ async function getRangeSummary(userId, startDate, endDate) {
   };
 }
 
+async function getDailyTrendSeries(userId, startDate, endDate) {
+  const { rows } = await query(
+    `SELECT
+       reading_date AS date,
+       MAX(value) AS highest,
+       MIN(value) AS lowest,
+       ROUND(AVG(value)::numeric, 1)::float AS average,
+       COUNT(*)::int AS count
+     FROM readings
+     WHERE user_id = $1 AND reading_date BETWEEN $2 AND $3
+     GROUP BY reading_date
+     ORDER BY reading_date ASC`,
+    [userId, startDate, endDate]
+  );
+
+  return rows.map((row) => ({
+    date: row.date,
+    highest: row.highest,
+    lowest: row.lowest,
+    average: Number(row.average),
+    count: row.count,
+  }));
+}
+
 /**
- * Returns Daily (with slot list), Month-to-date, and Previous Monthly reports for ?date=YYYY-MM-DD.
+ * Returns Daily (with slot list), Month-to-date, Previous Monthly reports, and chart trend series.
  */
 export async function getReports(req, res) {
   const selectedDate =
@@ -81,23 +105,39 @@ export async function getReports(req, res) {
 
   const ranges = getReportDateRanges(selectedDate);
 
-  const [dailySummary, monthToDateSummary, monthlySummary, dailyReadingsResult] =
-    await Promise.all([
-      getRangeSummary(req.user.id, ranges.daily.startDate, ranges.daily.endDate),
-      getRangeSummary(
-        req.user.id,
-        ranges.monthToDate.startDate,
-        ranges.monthToDate.endDate
-      ),
-      getRangeSummary(req.user.id, ranges.monthly.startDate, ranges.monthly.endDate),
-      query(
-        `SELECT id, user_id, reading_date, slot, value, created_at, updated_at
-         FROM readings
-         WHERE user_id = $1 AND reading_date = $2
-         ORDER BY ${SLOT_ORDER_SQL}`,
-        [req.user.id, selectedDate]
-      ),
-    ]);
+  const [
+    dailySummary,
+    monthToDateSummary,
+    monthlySummary,
+    dailyReadingsResult,
+    monthToDateTrend,
+    monthlyTrend,
+  ] = await Promise.all([
+    getRangeSummary(req.user.id, ranges.daily.startDate, ranges.daily.endDate),
+    getRangeSummary(
+      req.user.id,
+      ranges.monthToDate.startDate,
+      ranges.monthToDate.endDate
+    ),
+    getRangeSummary(req.user.id, ranges.monthly.startDate, ranges.monthly.endDate),
+    query(
+      `SELECT id, user_id, reading_date, slot, value, created_at, updated_at
+       FROM readings
+       WHERE user_id = $1 AND reading_date = $2
+       ORDER BY ${SLOT_ORDER_SQL}`,
+      [req.user.id, selectedDate]
+    ),
+    getDailyTrendSeries(
+      req.user.id,
+      ranges.monthToDate.startDate,
+      ranges.monthToDate.endDate
+    ),
+    getDailyTrendSeries(
+      req.user.id,
+      ranges.monthly.startDate,
+      ranges.monthly.endDate
+    ),
+  ]);
 
   res.json({
     selectedDate,
@@ -115,5 +155,9 @@ export async function getReports(req, res) {
     },
     monthToDate: monthToDateSummary,
     monthly: monthlySummary,
+    chart: {
+      monthToDate: monthToDateTrend,
+      monthly: monthlyTrend,
+    },
   });
 }
