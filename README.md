@@ -2,6 +2,10 @@
 
 Sweety is a full-stack web application where a diabetes patient can sign up, record up to 4 blood glucose readings per day across meal/fasting slots, and review daily, month-to-date, and monthly summary reports.
 
+## Demo Video
+
+- [Watch Screen Recording Demo (Google Drive)](https://drive.google.com/file/d/1MTUmhJYeVfh1aVSpuzv1Vw1966UY3Mup/view?usp=sharing)
+
 ## Features
 
 - **Authentication:** User registration (`name`, `email`, `password`) and login with `bcrypt` password hashing and JWT authentication (`Authorization: Bearer <token>`). Logged-in users only see and manage their own readings.
