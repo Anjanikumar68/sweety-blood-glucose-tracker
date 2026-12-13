@@ -6,6 +6,7 @@ import { AppError } from '../middleware/errorHandler.js';
 
 const SALT_ROUNDS = 10;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_ROLES = ['patient', 'doctor'];
 
 function signAuthToken(userId) {
   return jwt.sign({ userId }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
@@ -16,6 +17,7 @@ function sanitizeUser(row) {
     id: row.id,
     name: row.name,
     email: row.email,
+    role: row.role,
     created_at: row.created_at,
   };
 }
@@ -27,6 +29,10 @@ export async function register(req, res) {
   const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const rawRole =
+    typeof req.body?.role === 'string' && req.body.role.trim() !== ''
+      ? req.body.role.trim().toLowerCase()
+      : 'patient';
 
   if (!rawName) {
     throw new AppError(400, 'Please enter your name.');
@@ -37,6 +43,9 @@ export async function register(req, res) {
   if (!password || password.length < 6) {
     throw new AppError(400, 'Password must be at least 6 characters.');
   }
+  if (!ALLOWED_ROLES.includes(rawRole)) {
+    throw new AppError(400, 'Role must be either patient or doctor.');
+  }
 
   const existing = await query('SELECT id FROM users WHERE email = $1', [rawEmail]);
   if (existing.rows.length > 0) {
@@ -46,10 +55,10 @@ export async function register(req, res) {
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
   const { rows } = await query(
-    `INSERT INTO users (name, email, password_hash)
-     VALUES ($1, $2, $3)
-     RETURNING id, name, email, created_at`,
-    [rawName, rawEmail, passwordHash]
+    `INSERT INTO users (name, email, password_hash, role)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, name, email, role, created_at`,
+    [rawName, rawEmail, passwordHash, rawRole]
   );
 
   const user = sanitizeUser(rows[0]);
@@ -70,7 +79,7 @@ export async function login(req, res) {
   }
 
   const { rows } = await query(
-    'SELECT id, name, email, password_hash, created_at FROM users WHERE email = $1',
+    'SELECT id, name, email, role, password_hash, created_at FROM users WHERE email = $1',
     [rawEmail]
   );
 

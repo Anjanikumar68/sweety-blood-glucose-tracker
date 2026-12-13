@@ -9,6 +9,7 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('patient');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -32,12 +33,13 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register({
+      const createdUser = await register({
         name: name.trim(),
         email: email.trim(),
         password,
+        role,
       });
-      navigate('/', { replace: true });
+      navigate(createdUser?.role === 'doctor' ? '/doctor' : '/', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -128,6 +130,22 @@ export default function RegisterPage() {
               placeholder="At least 6 characters"
               className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label htmlFor="register-role" className="block text-sm font-medium text-slate-700">
+              Account type
+            </label>
+            <select
+              id="register-role"
+              name="role"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none"
+            >
+              <option value="patient">Patient (track my glucose readings)</option>
+              <option value="doctor">Doctor (view assigned patient reports)</option>
+            </select>
           </div>
 
           <button

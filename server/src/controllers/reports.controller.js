@@ -91,18 +91,9 @@ async function getDailyTrendSeries(userId, startDate, endDate) {
 }
 
 /**
- * Returns Daily (with slot list), Month-to-date, Previous Monthly reports, and chart trend series.
+ * Builds Daily (with slot list), Month-to-date, Previous Monthly reports, and chart trend series for a user.
  */
-export async function getReports(req, res) {
-  const selectedDate =
-    typeof req.query.date === 'string' && req.query.date.trim() !== ''
-      ? req.query.date.trim()
-      : formatLocalDate();
-
-  if (!isValidDateString(selectedDate)) {
-    throw new AppError(400, 'Please provide a valid date in YYYY-MM-DD format.');
-  }
-
+export async function buildUserReports(userId, selectedDate) {
   const ranges = getReportDateRanges(selectedDate);
 
   const [
@@ -113,33 +104,33 @@ export async function getReports(req, res) {
     monthToDateTrend,
     monthlyTrend,
   ] = await Promise.all([
-    getRangeSummary(req.user.id, ranges.daily.startDate, ranges.daily.endDate),
+    getRangeSummary(userId, ranges.daily.startDate, ranges.daily.endDate),
     getRangeSummary(
-      req.user.id,
+      userId,
       ranges.monthToDate.startDate,
       ranges.monthToDate.endDate
     ),
-    getRangeSummary(req.user.id, ranges.monthly.startDate, ranges.monthly.endDate),
+    getRangeSummary(userId, ranges.monthly.startDate, ranges.monthly.endDate),
     query(
       `SELECT id, user_id, reading_date, slot, value, created_at, updated_at
        FROM readings
        WHERE user_id = $1 AND reading_date = $2
        ORDER BY ${SLOT_ORDER_SQL}`,
-      [req.user.id, selectedDate]
+      [userId, selectedDate]
     ),
     getDailyTrendSeries(
-      req.user.id,
+      userId,
       ranges.monthToDate.startDate,
       ranges.monthToDate.endDate
     ),
     getDailyTrendSeries(
-      req.user.id,
+      userId,
       ranges.monthly.startDate,
       ranges.monthly.endDate
     ),
   ]);
 
-  res.json({
+  return {
     selectedDate,
     daily: {
       ...dailySummary,
@@ -159,5 +150,22 @@ export async function getReports(req, res) {
       monthToDate: monthToDateTrend,
       monthly: monthlyTrend,
     },
-  });
+  };
+}
+
+/**
+ * Returns Daily (with slot list), Month-to-date, Previous Monthly reports, and chart trend series.
+ */
+export async function getReports(req, res) {
+  const selectedDate =
+    typeof req.query.date === 'string' && req.query.date.trim() !== ''
+      ? req.query.date.trim()
+      : formatLocalDate();
+
+  if (!isValidDateString(selectedDate)) {
+    throw new AppError(400, 'Please provide a valid date in YYYY-MM-DD format.');
+  }
+
+  const reportData = await buildUserReports(req.user.id, selectedDate);
+  res.json(reportData);
 }

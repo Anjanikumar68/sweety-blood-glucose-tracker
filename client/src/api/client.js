@@ -63,3 +63,15 @@ export const reportsApi = {
   get: (date) =>
     apiRequest(date ? `/reports?date=${encodeURIComponent(date)}` : '/reports'),
 };
+
+export const doctorApi = {
+  listPatients: () => apiRequest('/doctor/patients'),
+  assignPatient: (email) =>
+    apiRequest('/doctor/patients', { method: 'POST', body: { email } }),
+  getPatientReports: (patientId, date) =>
+    apiRequest(
+      date
+        ? `/doctor/patients/${patientId}/reports?date=${encodeURIComponent(date)}`
+        : `/doctor/patients/${patientId}/reports`
+    ),
+};

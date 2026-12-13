@@ -4,6 +4,7 @@ import { query } from './config/db.js';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
+import doctorRoutes from './routes/doctor.routes.js';
 import readingsRoutes from './routes/readings.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
 
@@ -27,6 +28,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/doctor', doctorRoutes);
 app.use('/api/readings', readingsRoutes);
 app.use('/api/reports', reportsRoutes);
 

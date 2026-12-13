@@ -3,6 +3,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { useAuth } from './context/useAuth.js';
 import DashboardPage from './pages/DashboardPage.jsx';
+import DoctorDashboardPage from './pages/DoctorDashboardPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
@@ -12,7 +13,10 @@ function PublicOnlyRoute({ children }) {
   if (loading) {
     return null;
   }
-  return user ? <Navigate to="/" replace /> : children;
+  if (!user) {
+    return children;
+  }
+  return <Navigate to={user.role === 'doctor' ? '/doctor' : '/'} replace />;
 }
 
 export default function App() {
@@ -39,7 +43,7 @@ export default function App() {
           <Route
             path="/"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['patient']}>
                 <DashboardPage />
               </ProtectedRoute>
             }
@@ -47,8 +51,16 @@ export default function App() {
           <Route
             path="/reports"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['patient']}>
                 <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/doctor"
+            element={
+              <ProtectedRoute allowedRoles={['doctor']}>
+                <DoctorDashboardPage />
               </ProtectedRoute>
             }
           />

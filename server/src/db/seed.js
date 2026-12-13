@@ -11,6 +11,21 @@ export const DEMO_USER = {
   name: 'Demo Patient',
   email: 'demo@sweety.app',
   password: 'DemoPassword123!',
+  role: 'patient',
+};
+
+export const SECOND_PATIENT = {
+  name: 'Priya Sharma',
+  email: 'priya@sweety.app',
+  password: 'PatientPassword123!',
+  role: 'patient',
+};
+
+export const DEMO_DOCTOR = {
+  name: 'Dr. Meera Nair',
+  email: 'doctor@sweety.app',
+  password: 'DoctorPassword123!',
+  role: 'doctor',
 };
 
 function pad2(num) {
@@ -32,7 +47,6 @@ function buildSampleReadings(today = new Date()) {
 
   const readings = [];
 
-  // Previous month sample entries across varied days & slots
   const prevMonthSamples = [
     { dayOffset: 2, values: [94, 138, 146, 129] },
     { dayOffset: 7, values: [99, 142, 151, 134] },
@@ -55,7 +69,6 @@ function buildSampleReadings(today = new Date()) {
     });
   }
 
-  // Month-to-date entries strictly before today
   const earlierDaysThisMonth = [1, 3, 6, 9, day - 1].filter(
     (d, i, arr) => d >= 1 && d < day && arr.indexOf(d) === i
   );
@@ -79,44 +92,87 @@ function buildSampleReadings(today = new Date()) {
   return readings;
 }
 
+async function upsertUser({ name, email, password, role }) {
+  const passwordHash = await bcrypt.hash(password, 10);
+  const { rows } = await query(
+    `INSERT INTO users (name, email, password_hash, role)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (email)
+     DO UPDATE SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash, role = EXCLUDED.role
+     RETURNING id, name, email, role`,
+    [name, email, passwordHash, role]
+  );
+  return rows[0];
+}
+
 /**
- * Idempotently creates the demo user and refreshes their sample glucose readings.
+ * Idempotently creates demo patients, a demo doctor, assignments, and sample glucose readings.
  */
 export async function seedDatabase() {
   await initSchema();
 
-  const passwordHash = await bcrypt.hash(DEMO_USER.password, 10);
+  const demoPatient = await upsertUser(DEMO_USER);
+  const secondPatient = await upsertUser(SECOND_PATIENT);
+  const demoDoctor = await upsertUser(DEMO_DOCTOR);
 
-  const userResult = await query(
-    `INSERT INTO users (name, email, password_hash)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (email)
-     DO UPDATE SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash
-     RETURNING id, name, email`,
-    [DEMO_USER.name, DEMO_USER.email, passwordHash]
-  );
-
-  const user = userResult.rows[0];
-  await query('DELETE FROM readings WHERE user_id = $1', [user.id]);
+  await query('DELETE FROM readings WHERE user_id = ANY($1)', [
+    [demoPatient.id, secondPatient.id],
+  ]);
 
   const sampleReadings = buildSampleReadings();
   for (const entry of sampleReadings) {
     await query(
       `INSERT INTO readings (user_id, reading_date, slot, value)
        VALUES ($1, $2, $3, $4)`,
-      [user.id, entry.date, entry.slot, entry.value]
+      [demoPatient.id, entry.date, entry.slot, entry.value]
     );
   }
 
-  return { user, count: sampleReadings.length };
+  // Give second patient a smaller set of readings across today & yesterday
+  const today = new Date();
+  const todayStr = formatLocalDate(today);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = formatLocalDate(yesterday);
+
+  const secondReadings = [
+    { date: yesterdayStr, slot: 'Morning (fasting)', value: 108 },
+    { date: yesterdayStr, slot: 'After lunch', value: 162 },
+    { date: todayStr, slot: 'Morning (fasting)', value: 103 },
+    { date: todayStr, slot: 'After breakfast', value: 144 },
+  ];
+  for (const entry of secondReadings) {
+    await query(
+      `INSERT INTO readings (user_id, reading_date, slot, value)
+       VALUES ($1, $2, $3, $4)`,
+      [secondPatient.id, entry.date, entry.slot, entry.value]
+    );
+  }
+
+  for (const patient of [demoPatient, secondPatient]) {
+    await query(
+      `INSERT INTO doctor_patients (doctor_id, patient_id)
+       VALUES ($1, $2)
+       ON CONFLICT (doctor_id, patient_id) DO NOTHING`,
+      [demoDoctor.id, patient.id]
+    );
+  }
+
+  return {
+    user: demoPatient,
+    doctor: demoDoctor,
+    count: sampleReadings.length,
+  };
 }
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
   seedDatabase()
-    .then(async ({ user, count }) => {
-      console.log(`Seeded demo user (${user.email} / ${DEMO_USER.password}) with ${count} readings.`);
+    .then(async ({ user, doctor, count }) => {
+      console.log(
+        `Seeded patient (${user.email} / ${DEMO_USER.password}) with ${count} readings and doctor (${doctor.email} / ${DEMO_DOCTOR.password}).`
+      );
       await closePool();
     })
     .catch(async (err) => {

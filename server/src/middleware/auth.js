@@ -25,7 +25,7 @@ export async function authenticate(req, _res, next) {
   }
 
   const { rows } = await query(
-    'SELECT id, name, email, created_at FROM users WHERE id = $1',
+    'SELECT id, name, email, role, created_at FROM users WHERE id = $1',
     [decoded.userId]
   );
 
@@ -35,4 +35,16 @@ export async function authenticate(req, _res, next) {
 
   req.user = rows[0];
   next();
+}
+
+/**
+ * Restricts route access to users having one of the allowed roles.
+ */
+export function requireRole(...allowedRoles) {
+  return (req, _res, next) => {
+    if (!req.user || !allowedRoles.includes(req.user.role)) {
+      throw new AppError(403, 'You do not have permission to access this resource.');
+    }
+    next();
+  };
 }
