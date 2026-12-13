@@ -20,6 +20,7 @@ export const env = {
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   redisUrl: process.env.REDIS_URL || '',
   reportCacheTtlSeconds: Number(process.env.REPORT_CACHE_TTL_SECONDS) || 300,
+  reminderCron: process.env.REMINDER_CRON || '0 20 * * *',
 };
 
 /**
